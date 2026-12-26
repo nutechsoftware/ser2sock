@@ -459,6 +459,9 @@ int init_system()
 	// HUP is always bound.
 	signal(SIGHUP, signal_handler);
 
+	/* a client that resets mid-send must not kill the daemon */
+	signal(SIGPIPE, SIG_IGN);
+
 	return TRUE;
 }
 
@@ -1125,7 +1128,7 @@ BOOL poll_read_fdset(fd_set *read_fdset)
 					{
 						errno = 0;
 						while ((received = read(my_fds[n].fd, buffer,
-								sizeof(buffer))) > 0)
+								sizeof(buffer) - 1)) > 0)
 						{
 							if (received > 0)
 							{
@@ -1994,6 +1997,8 @@ int fifo_add(fifo *f, void *next)
 {
 	if (f->avail == f->size)
 	{
+		/* queue full: drop this buffer instead of leaking it */
+		free(next);
 		return (0);
 	}
 	else
